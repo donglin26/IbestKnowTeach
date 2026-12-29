@@ -90,19 +90,24 @@ export class FileUtil {
   /**
    * 将用户文件转换成缓存目录
    */
-  static copyUserFileToCache(uri: string, fileData: FileData): Promise<boolean> {
-    return new Promise<boolean>((resolve, reject) => {
-      // 缓存目录
-      let cachePath = cacheDir + '/' + fileData.fileFullName
+  static async copyUserFileToCache(uri: string, fileData: FileData): Promise<boolean> {
+    const cachePath: string = cacheDir + '/' + fileData.fileFullName
+    try {
+      const file: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY)
       try {
-        let files = fs.openSync(uri, fs.OpenMode.READ_ONLY)
-        fs.copyFileSync(files.fd, cachePath)
-        resolve(true)
-      } catch (error) {
-        let err: BusinessError = error as BusinessError;
-        Logger.error('Error copying file:' + JSON.stringify(err))
-        reject(err)
+        await fs.copyFile(file.fd, cachePath)
+      } finally {
+        try {
+          await fs.close(file)
+        } catch (closeError) {
+          Logger.error('Error closing file:' + JSON.stringify(closeError))
+        }
       }
-    })
+      return true
+    } catch (error) {
+      const err: BusinessError = error as BusinessError
+      Logger.error('Error copying file:' + JSON.stringify(err))
+      return Promise.reject<boolean>(err)
+    }
   }
 }
